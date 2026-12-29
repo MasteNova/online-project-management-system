@@ -1,0 +1,6 @@
+*                       @amu-pms/maintainers
+/apps/evaluation/       @amu-pms/maintainers @amu-pms/academic-reviewers
+/apps/audit/            @amu-pms/maintainers
+/config/settings/       @amu-pms/maintainers
+/.github/               @amu-pms/maintainers
+/docker/                @amu-pms/maintainers
