@@ -60,7 +60,9 @@ export default function App() {
       <Alert text={error} />
       {user.role === 'STUDENT' && <Student />}
       {user.role === 'ADVISOR' && <Advisor />}
-      {user.role === 'COORDINATOR' && <Coordinator />}
+      {user.role === 'COORDINATOR' && (
+        <Coordinator onYearChange={async () => { setUser(await api<User>('/auth/me')) }} />
+      )}
     </div>
   )
 }

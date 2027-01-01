@@ -21,8 +21,24 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   }
   const res = await fetch(`/api/v1${path}`, rest)
   if (!res.ok) {
-    const body: { detail?: string | { msg: string }[] } = await res.json().catch(() => ({}))
-    const detail = Array.isArray(body.detail) ? body.detail.map(d => d.msg).join(' ') : body.detail
+    const body: {
+      detail?:
+        | string
+        | { msg: string }[]
+        | { message?: string; errors?: { line: number; email?: string; error: string }[] }
+    } = await res.json().catch(() => ({}))
+
+    let detail: string | undefined
+    if (typeof body.detail === 'string') {
+      detail = body.detail
+    } else if (Array.isArray(body.detail)) {
+      detail = body.detail.map(d => d.msg).join(' ')
+    } else if (body.detail && typeof body.detail === 'object') {
+      const list = body.detail.errors
+        ?.map(e => `Line ${e.line}${e.email ? ` (${e.email})` : ''}: ${e.error}`)
+        .join(' | ')
+      detail = [body.detail.message, list].filter(Boolean).join(' ')
+    }
     throw new ApiError(res.status, detail || 'Something went wrong. Check your connection and try again.')
   }
   return (res.status === 204 ? undefined : await res.json()) as T
@@ -68,4 +84,20 @@ export interface ArchiveItem {
   finalized_at: string
   final_url: string | null
   final_submission_id: number | null
+}
+
+export interface AdminUser {
+  id: number
+  full_name: string
+  email: string
+  role: Role
+  max_teams: number
+  is_active: boolean
+}
+
+export interface ImportReport {
+  dry_run: boolean
+  total_rows: number
+  created: number
+  users: { email: string; full_name: string; role: Role; temp_password: string | null }[]
 }

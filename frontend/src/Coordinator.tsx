@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import AdminPanel from './AdminPanel'
 import { api, type Similar, type Title } from './api'
 import { ArchiveTab, MarksTab } from './MarksArchive'
 import { Alert, Badge, message } from './ui'
@@ -7,10 +8,10 @@ interface QueueTitle extends Title { team_id: number; team_name: string; abstrac
 interface Advisor { id: number; full_name: string; is_active: boolean; max_teams: number; assigned_count: number }
 interface AssignableTeam { team_id: number; team_name: string; approved_title: string | null; advisor_id: number | null; eligible: boolean }
 
-const TABS = ['Titles', 'Advisors', 'Marks & Defense', 'Archive & Exports'] as const
+const TABS = ['Titles', 'Advisors', 'Marks & Defense', 'Archive & Exports', 'Cohorts & Users'] as const
 type Tab = (typeof TABS)[number]
 
-export default function Coordinator() {
+export default function Coordinator({ onYearChange }: { onYearChange: () => Promise<void> }) {
   const [tab, setTab] = useState<Tab>('Titles')
   return (
     <>
@@ -24,6 +25,7 @@ export default function Coordinator() {
       {tab === 'Advisors' && <Advisors />}
       {tab === 'Marks & Defense' && <MarksTab />}
       {tab === 'Archive & Exports' && <ArchiveTab />}
+      {tab === 'Cohorts & Users' && <AdminPanel onYearChange={onYearChange} />}
     </>
   )
 }
@@ -125,6 +127,22 @@ function Advisors() {
 
   useEffect(() => { void load() }, [load])
 
+  async function updateCapacity(advisorId: number, currentMax: number) {
+    const raw = window.prompt('Set maximum team capacity (1–30):', String(currentMax))
+    if (!raw) return
+    const max_teams = Number(raw)
+    if (!Number.isInteger(max_teams) || max_teams < 1 || max_teams > 30) {
+      setError('Capacity must be a whole number between 1 and 30.')
+      return
+    }
+    try {
+      await api(`/advisors/${advisorId}/capacity`, { method: 'PATCH', json: { max_teams } })
+      await load()
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
   if (!data) return error ? <Alert text={error} /> : <p>Loading…</p>
   return (
     <section className="card">
@@ -132,8 +150,11 @@ function Advisors() {
       <Alert text={error} />
       <ul className="flex flex-wrap gap-2 text-sm">
         {data.advisors.filter(a => a.is_active).map(a => (
-          <li key={a.id} className={`rounded px-2 py-1 ${a.assigned_count >= a.max_teams ? 'bg-red-100' : 'bg-slate-100'}`}>
-            {a.full_name}: {a.assigned_count}/{a.max_teams}{a.assigned_count >= a.max_teams ? ' (full)' : ''}
+          <li key={a.id} className={`flex items-center gap-2 rounded px-2 py-1 ${a.assigned_count >= a.max_teams ? 'bg-red-100' : 'bg-slate-100'}`}>
+            <span>{a.full_name}: {a.assigned_count}/{a.max_teams}{a.assigned_count >= a.max_teams ? ' (full)' : ''}</span>
+            <button type="button" className="text-xs underline" onClick={() => void updateCapacity(a.id, a.max_teams)}>
+              Edit cap
+            </button>
           </li>
         ))}
       </ul>

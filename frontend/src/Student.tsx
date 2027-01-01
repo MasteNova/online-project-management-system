@@ -1,10 +1,9 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { api, ApiError, type Similar, type Submission, type Team, type Title } from './api'
+import { api, ApiError, type MarkRow, type Similar, type Submission, type Team, type Title } from './api'
 import { Alert, Badge, message } from './ui'
 
 const STAGES = ['PROPOSAL', 'CHAPTER_1', 'CHAPTER_2', 'CHAPTER_3', 'CHAPTER_4', 'CHAPTER_5', 'FINAL_REPORT']
 
-/** Runs a form action once, shows its error, then reloads. */
 function useAction(done: () => Promise<void>) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,19 +25,47 @@ function useAction(done: () => Promise<void>) {
   return { busy, error, submit }
 }
 
+function stageBadge(titles: Title[], subs: Submission[], marks: MarkRow | null): { label: string; status: string } {
+  if (marks?.status === 'FINALIZED') {
+    return { label: `Final Grade: ${marks.total_score}/100`, status: 'FINALIZED' }
+  }
+  if (subs.length > 0) {
+    const latest = subs[0]
+    return {
+      label: `${latest.stage.replace('_', ' ')} v${latest.version_no}`,
+      status: latest.feedback?.decision ?? 'PENDING',
+    }
+  }
+  const approved = titles.find(t => t.status === 'APPROVED')
+  if (approved) return { label: 'Title', status: 'APPROVED' }
+  if (titles.length > 0) return { label: 'Title', status: titles[0].status }
+  return { label: 'No Title Yet', status: 'PENDING' }
+}
+
 export default function Student() {
   const [team, setTeam] = useState<Team | null>()
   const [titles, setTitles] = useState<Title[]>([])
   const [subs, setSubs] = useState<Submission[]>([])
+  const [defense, setDefense] = useState<MarkRow | null>(null)
+  const [marks, setMarks] = useState<MarkRow | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
       const mine = await api<Team>('/teams/mine')
-      const [t, s] = await Promise.all([api<Title[]>('/titles/mine'), api<Submission[]>('/submissions')])
+      const [t, s, defs, m] = await Promise.all([
+        api<Title[]>('/titles/mine'),
+        api<Submission[]>('/submissions'),
+        api<MarkRow[]>('/defenses'),
+        api<MarkRow>(`/marks/${mine.id}`).catch(err =>
+          err instanceof ApiError && err.status === 404 ? null : Promise.reject(err),
+        ),
+      ])
       setTeam(mine)
       setTitles(t)
       setSubs(s)
+      setDefense(defs[0] ?? null)
+      setMarks(m)
       setError('')
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setTeam(null)
@@ -53,21 +80,56 @@ export default function Student() {
   if (team === null) return <CreateTeam done={load} />
 
   const approved = titles.find(t => t.status === 'APPROVED')
+  const stage = stageBadge(titles, subs, marks)
+
   return (
     <>
       <section className="card">
-        <h2 className="font-bold">{team.team_name} · {team.year_label}</h2>
-        <p>Advisor: {team.advisor_name ?? 'Not assigned yet'}</p>
-        <p className="text-sm">{team.members.map(m => m.full_name).join(', ')}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold">{team.team_name} · {team.year_label}</h2>
+            <p className="text-sm">Advisor: <strong>{team.advisor_name ?? 'Not assigned yet'}</strong></p>
+            <p className="text-sm text-slate-600">Members: {team.members.map(m => m.full_name).join(', ')}</p>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium">{stage.label}</span>
+            <Badge value={stage.status} />
+          </div>
+        </div>
         {titles.map(t => (
-          <div key={t.id}>
-            <Badge value={t.status} /> {t.title_text}
-            {t.decision_note && <p className="text-sm">Coordinator: {t.decision_note}</p>}
+          <div key={t.id} className="border-t pt-2">
+            <Badge value={t.status} /> <span className="font-medium">{t.title_text}</span>
+            {t.decision_note && <p className="text-sm text-slate-700">Coordinator: {t.decision_note}</p>}
           </div>
         ))}
       </section>
+
+      {(defense || marks) && (
+        <section className="card">
+          <h2 className="font-bold">Defense &amp; Final Result</h2>
+          {defense?.start_time && (
+            <p className="text-sm">
+              <strong>Defense Slot:</strong> {new Date(defense.start_time).toLocaleString()} · Room: <strong>{defense.room}</strong>
+              {' · '}Examiners: {defense.internal_examiner} (Internal), {defense.external_examiner} (External)
+            </p>
+          )}
+          {marks ? (
+            <div className="rounded bg-green-50 p-3 text-sm space-y-1">
+              <p className="font-semibold text-green-900">
+                Finalized Total: {marks.total_score} / 100
+              </p>
+              <p className="text-green-900">
+                Advisor: {marks.advisor_score} · Internal Examiner: {marks.internal_score} · External Examiner: {marks.external_score}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">Finalized marks will appear here after Coordinator sign-off.</p>
+          )}
+        </section>
+      )}
+
       {!approved && <TitleForm done={load} />}
-      <Submissions subs={subs} unlocked={!!team.advisor_name} done={load} />
+      <Submissions subs={subs} unlocked={!!team.advisor_name} locked={marks?.status === 'FINALIZED'} done={load} />
     </>
   )
 }
@@ -102,7 +164,7 @@ function TitleForm({ done }: { done: () => Promise<void> }) {
     setSearchError('')
     const q = title.trim()
     if (q.length < 3) return
-    const abort = new AbortController() // drops answers for old keystrokes
+    const abort = new AbortController()
     const timer = setTimeout(() => {
       api<Similar[]>(`/titles/similar?q=${encodeURIComponent(q)}`, { signal: abort.signal })
         .then(setMatches)
@@ -132,19 +194,31 @@ function TitleForm({ done }: { done: () => Promise<void> }) {
   )
 }
 
-function Submissions({ subs, unlocked, done }: { subs: Submission[]; unlocked: boolean; done: () => Promise<void> }) {
+function Submissions({
+  subs,
+  unlocked,
+  locked,
+  done,
+}: {
+  subs: Submission[]
+  unlocked: boolean
+  locked: boolean
+  done: () => Promise<void>
+}) {
   const { busy, error, submit } = useAction(done)
 
   function upload(data: FormData) {
     const file = data.get('file') as File
-    if (!file.name) data.delete('file') // an empty file input still sends a blank file
+    if (!file || !file.name) data.delete('file')
     return api('/submissions', { method: 'POST', body: data })
   }
 
   return (
     <section className="card">
       <h2 className="font-bold">Versioned Submissions</h2>
-      {unlocked ? (
+      {locked ? (
+        <p className="text-sm text-slate-600">Project finalized and archived — new uploads are locked.</p>
+      ) : unlocked ? (
         <form className="space-y-2" onSubmit={submit(upload)}>
           <label className="block">Milestone
             <select className="input" name="stage">
@@ -156,7 +230,7 @@ function Submissions({ subs, unlocked, done }: { subs: Submission[]; unlocked: b
           <Alert text={error} />
           <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Submit Draft'}</button>
         </form>
-      ) : <p>Uploads unlock after an advisor is assigned.</p>}
+      ) : <p className="text-sm text-slate-600">Uploads unlock after an advisor is assigned.</p>}
 
       {subs.map(s => (
         <article key={s.id} className="border-t pt-2">
@@ -168,7 +242,7 @@ function Submissions({ subs, unlocked, done }: { subs: Submission[]; unlocked: b
               <Badge value={s.feedback.decision} /> {s.feedback.advisor_name} · {new Date(s.feedback.created_at + 'Z').toLocaleString()}
               <p className="whitespace-pre-wrap">{s.feedback.comment}</p>
             </div>
-          ) : <p className="text-sm">Waiting for review</p>}
+          ) : <p className="text-sm text-slate-600">Waiting for review</p>}
         </article>
       ))}
     </section>
