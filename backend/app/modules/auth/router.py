@@ -49,7 +49,7 @@ async def login(response: Response, login_data: LoginRequest, db: AsyncSession =
         key="access_token",
         value=f"Bearer {token}",
         httponly=True,
-        secure=False,  # True in production behind HTTPS
+        secure=settings.COOKIE_SECURE,  # True in production behind HTTPS
         samesite="lax",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
@@ -70,6 +70,8 @@ async def get_me(current_user: User = Depends(get_current_user), db: AsyncSessio
 # --- DEV ONLY: remove before production deployment ---
 @router.post("/seed-test-user")
 async def seed_test_user(db: AsyncSession = Depends(get_db)):
+    if not settings.ENABLE_DEV_ENDPOINTS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
     existing = (await db.execute(select(User).where(User.email == "coord@amu.edu.et"))).scalar_one_or_none()
     if existing:
         return {"message": "Test user already exists"}

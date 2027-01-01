@@ -14,6 +14,8 @@ from app.schemas.advisors import (
     AssignableTeamOut, AssignmentHistoryOut, AdvisorTeamOut,
 )
 
+from app.models import Mark, MarkStatus
+
 router = APIRouter(tags=["Advisors & Assignments"])
 
 
@@ -138,6 +140,9 @@ async def assign_advisor(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Team not found.")
     if team.academic_year_id != year.id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Team belongs to a different academic year.")
+
+    if (await db.execute(select(Mark.id).where(Mark.team_id == team.id, Mark.status == MarkStatus.FINALIZED))).first():
+        raise HTTPException(409, "Marks are finalized. This project is locked.")
 
     approved = (await db.execute(
         select(ProjectTitle.id).where(

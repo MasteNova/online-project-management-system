@@ -48,7 +48,7 @@ class AcademicYear(Base):
     __table_args__ = (
         CheckConstraint('end_date > start_date', name='ck_academic_year_dates'),
         # FR-AUTH-04: exactly one active cohort year, enforced by the database
-        Index('uq_one_active_academic_year', 'id', unique=True,
+        Index('uq_one_active_academic_year', 'is_active', unique=True,
               postgresql_where=text('is_active = true')),
     )
 
@@ -118,6 +118,7 @@ class Submission(Base):
 
 class Feedback(Base):
     __tablename__ = "feedback"
+    __table_args__ = (UniqueConstraint('submission_id', name='uq_feedback_submission'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id"))
     advisor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
@@ -133,8 +134,8 @@ class Defense(Base):
     defense_date: Mapped[datetime] = mapped_column(DateTime)
     start_time: Mapped[datetime] = mapped_column(DateTime)
     room: Mapped[str] = mapped_column(String(50))
-    internal_examiner: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
-    external_examiner: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    internal_examiner: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    external_examiner: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
 class Mark(Base):
     __tablename__ = "marks"
