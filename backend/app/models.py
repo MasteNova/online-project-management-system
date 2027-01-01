@@ -147,3 +147,15 @@ class Mark(Base):
     status: Mapped[MarkStatus] = mapped_column(Enum(MarkStatus), default=MarkStatus.DRAFT)
     finalized_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
     finalized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class AdvisorAssignmentHistory(Base):
+    __tablename__ = "advisor_assignment_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), index=True)
+    old_advisor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    new_advisor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    # NFR-REL-01: append-only audit. No update/delete endpoints for this table.
