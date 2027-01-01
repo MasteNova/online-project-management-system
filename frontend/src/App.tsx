@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { api, type User } from './api'
 import Advisor from './Advisor'
+import Coordinator from './Coordinator'
+import PrintSignOff from './PrintSignOff'
 import Student from './Student'
 import { Alert, message } from './ui'
 
@@ -45,8 +47,12 @@ export default function App() {
     </form>
   )
 
+  if (window.location.pathname === '/print/marks') {
+    return <PrintSignOff user={user} />
+  }
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4">
+    <div className="mx-auto max-w-6xl space-y-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-bold">{user.full_name} · {user.role} · {user.active_year?.label ?? 'No active year'}</h1>
         <button className="underline" onClick={logout}>Sign Out</button>
@@ -54,7 +60,7 @@ export default function App() {
       <Alert text={error} />
       {user.role === 'STUDENT' && <Student />}
       {user.role === 'ADVISOR' && <Advisor />}
-      {user.role === 'COORDINATOR' && <p className="card">The coordinator workspace is the next slice.</p>}
+      {user.role === 'COORDINATOR' && <Coordinator />}
     </div>
   )
 }

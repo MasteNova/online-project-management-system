@@ -27,3 +27,45 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   }
   return (res.status === 204 ? undefined : await res.json()) as T
 }
+
+
+export interface AcademicYear {
+  id: number
+  label: string
+  start_date: string
+  end_date: string
+  is_active: boolean
+}
+
+export interface MarkRow {
+  team_id: number
+  team_name: string
+  title: string | null
+  advisor_name: string | null
+  members: string[]
+  start_time: string | null
+  room: string | null
+  internal_examiner: string | null
+  external_examiner: string | null
+  advisor_score: number | null
+  internal_score: number | null
+  external_score: number | null
+  total_score: number | null
+  status: string | null
+  finalized_at: string | null
+}
+
+export interface ArchiveItem {
+  team_id: number
+  team_name: string
+  year_label: string
+  title: string | null
+  abstract: string | null
+  keywords: string | null
+  advisor_name: string | null
+  members: string[]
+  total_score: number
+  finalized_at: string
+  final_url: string | null
+  final_submission_id: number | null
+}
