@@ -3,3 +3,9 @@
 node_modules/
 __pycache__/
 *.log
+
+
+#    {
+#      "email": "coord@amu.edu.et",
+#      "password": "password123"
+#    }

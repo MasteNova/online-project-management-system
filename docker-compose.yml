@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: amu_fyp_db
+    restart: always
+    environment:
+      POSTGRES_USER: amu_user
+      POSTGRES_PASSWORD: amu_password
+      POSTGRES_DB: amu_fyp
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db_init:/docker-entrypoint-initdb.d
+
+volumes:
+  pgdata:
